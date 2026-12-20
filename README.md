@@ -1,34 +1,28 @@
-# Autonomous Mobile Robot
+![Autonomous Rover — infrared beacon navigation and smile-triggered photos with ROS, OpenCV and Arduino](docs/cover.png)
 
-<img align="right" width="29%" src="docs/images/rover.png" alt="The differential-drive rover with its front sensors, camera and exposed control electronics">
-
-**Light-guided navigation and smile-triggered photography on one differential-drive rover.**
-
-A Raspberry Pi runs two C++ controllers. An Arduino Uno closes the speed loop at each wheel. A read-only monitor lets you follow the decisions that connect them.
-
-**ROS 1** · **C++14** · **OpenCV** · **Arduino Uno**
-
-[Try the replay](#try-the-replay)  ·  [System design](#system-design)  ·  [Hardware guide](docs/bringup.md)  ·  [Tests](docs/testing.md)
-
-<br clear="right">
-
-## Two modes, one drive
-
-| Mode | Input | Behavior |
-| --- | --- | --- |
-| [Navigation](catkin_ws/src/mobile_robot/src/navigation.cpp) | Light level, IR duty cycle, bumpers | Hold at a bright target, back away on contact and track a selected beacon. Stop if either sensor stream goes stale. |
-| [Photography](catkin_ws/src/mobile_robot/src/photo_controller.cpp) | Camera frames | Confirm a hand gesture, check face position and require eight consecutive smiling frames before saving a JPEG. |
+<p align="center">
+  <a href="#system-design"><strong>System design</strong></a> &nbsp;·&nbsp;
+  <a href="docs/bringup.md">Hardware guide</a> &nbsp;·&nbsp;
+  <a href="#build-and-verify">Build</a> &nbsp;·&nbsp;
+  <a href="docs/testing.md">Tests</a>
+</p>
 
 ## Try the replay
 
-Open [`monitor/index.html`](monitor/index.html) **locally** after cloning. Press **Play** or jump to any event. The bundled traces use synthetic inputs and the same C++ controllers as the rover. No ROS installation, camera or network connection is needed.
+At **19.2 s**, the navigation controller sets both speed and steering commands to zero, **300 ms** after the last sensor reading.
+
+Clone the repository, open [`monitor/index.html`](monitor/index.html) locally and press **Play**. The traces show how the rover’s C++ controllers respond to synthetic inputs. Playback runs offline without ROS or robot hardware.
 
 ![Controller output between 8.5 and 20.5 seconds. The rover holds, reverses, searches for a beacon, tracks it and stops on a sensor timeout.](docs/images/navigation.svg)
 
-- **Navigation · 19.2 s** — Both commands drop to zero, 300 ms after the last sensor sample. Restoring data alone cannot restart the rover.
-- **Photography · 6.2 s** — A simulated smile triggers one capture decision and a two-second cooldown. The replay never opens the camera.
+| Replay | What to watch for |
+| --- | --- |
+| [Navigation](catkin_ws/src/mobile_robot/src/navigation.cpp) | The rover backs away on contact and tracks the beacon. After a timeout, fresh readings alone cannot restart it. |
+| [Photography](catkin_ws/src/mobile_robot/src/photo_controller.cpp) | After a hand gesture and a framing check, eight consecutive smiling frames trigger one capture at **6.2 s**. A two-second cooldown follows. |
 
 ## System design
+
+A Raspberry Pi runs one ROS 1 controller at a time. Both modes send velocity commands to the same Arduino Uno, which uses encoder feedback to regulate each wheel independently.
 
 ```mermaid
 flowchart LR
@@ -43,7 +37,7 @@ flowchart LR
   P -.-> T
 ```
 
-Run **one mode at a time**. Both launch files default to preview topics and leave the serial bridge off. In hardware mode the drive accepts normalized commands and disables PWM after 500 ms without a fresh command.
+Both launch files default to preview topics with the serial bridge off. In hardware mode the drive accepts normalized commands and disables PWM after **500 ms** without a fresh command.
 
 | Layer | Implementation |
 | --- | --- |
@@ -51,6 +45,15 @@ Run **one mode at a time**. Both launch files default to preview topics and leav
 | Perception | [OpenCV detector](catkin_ws/src/mobile_robot/src/photo_detector.cpp) uses motion and skin-color heuristics for gestures, then Haar cascades for faces and smiles. |
 | Hardware | [Shared Arduino drive](sketchbook/libraries/RobotDrive) handles direction, encoder feedback, PID and command expiry for both sketches. |
 | Telemetry | [Local monitor](monitor) displays recorded controller output or subscribes to ROS through a read-only Python bridge. |
+
+<details>
+<summary><strong>Hardware photo</strong> · camera, front sensors and drive electronics</summary>
+
+<p align="center">
+  <img src="docs/images/rover.png" width="540" alt="The physical rover with its front sensors, camera and exposed control electronics">
+</p>
+
+</details>
 
 ## Build and verify
 
@@ -62,8 +65,9 @@ cmake --build build --config Release
 cd build && ctest -C Release --output-on-failure
 ```
 
-For ROS, see [build and launch](docs/bringup.md). For firmware builds, integration tests and replay regeneration, see [verification](docs/testing.md).
+The [hardware guide](docs/bringup.md) covers ROS setup and launch. The [verification guide](docs/testing.md) covers firmware builds, integration tests and replay generation.
 
-> **Hardware status** — This revision has been tested with simulated inputs and compiled for the Uno. Verify motor polarity, IR thresholds and stopping behavior on the physical rover before driving.
+> [!IMPORTANT]
+> This revision has been tested with simulated inputs and compiled for the Uno. Verify motor polarity, IR thresholds and stopping behavior on the physical rover before driving.
 
 <sub>Shared for academic and portfolio demonstration purposes.</sub>
