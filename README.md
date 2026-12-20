@@ -1,296 +1,69 @@
-# Autonomous Mobile Robot with Computer Vision
+# Autonomous Mobile Robot
 
-An autonomous mobile robot project that combines **ROS**, **Arduino-based motor control**, and **OpenCV** for sensor-driven navigation and interactive human-robot behavior.
+<img align="right" width="29%" src="docs/images/rover.png" alt="The differential-drive rover with its front sensors, camera and exposed control electronics">
 
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/93c93689-7b34-4f53-9a50-73bc2aaf39ed" width="700">
-</p>
+**Light-guided navigation and smile-triggered photography on one differential-drive rover.**
 
----
+A Raspberry Pi runs two C++ controllers. An Arduino Uno closes the speed loop at each wheel. A read-only monitor lets you follow the decisions that connect them.
 
-## Overview
+**ROS 1** · **C++14** · **OpenCV** · **Arduino Uno**
 
-This project was developed as an integrated robotics system with two main capabilities:
+[Try the replay](#try-the-replay)  ·  [System design](#system-design)  ·  [Hardware guide](docs/bringup.md)  ·  [Tests](docs/testing.md)
 
-- **Autonomous navigation using light and IR beacon signals**
-- **Interactive photo capture using hand, face, and smile detection**
+<br clear="right">
 
-The system uses a **two-layer architecture**:
+## Two modes, one drive
 
-- **Arduino** handles low-level motor control, encoder feedback, PID speed control, and sensor publishing.
-- **ROS** handles high-level navigation logic, behavior switching, computer vision, and photo capture.
+| Mode | Input | Behavior |
+| --- | --- | --- |
+| [Navigation](catkin_ws/src/mobile_robot/src/navigation.cpp) | Light level, IR duty cycle, bumpers | Hold at a bright target, back away on contact and track a selected beacon. Stop if either sensor stream goes stale. |
+| [Photography](catkin_ws/src/mobile_robot/src/photo_controller.cpp) | Camera frames | Confirm a hand gesture, check face position and require eight consecutive smiling frames before saving a JPEG. |
 
----
+## Try the replay
 
-## Key Features
+Open [`monitor/index.html`](monitor/index.html) **locally** after cloning. Press **Play** or jump to any event. The bundled traces use synthetic inputs and the same C++ controllers as the rover. No ROS installation, camera or network connection is needed.
 
-- Differential-drive mobile robot control
-- PID-based wheel speed regulation
-- Encoder-based closed-loop motion control
-- Light sensor and IR receiver integration
-- Bumper-based obstacle response
-- ROS state-machine navigation
-- Hand-triggered interaction mode
-- Face and smile detection using OpenCV
-- Automatic photo capture and local image saving
+![Controller output between 8.5 and 20.5 seconds. The rover holds, reverses, searches for a beacon, tracks it and stops on a sensor timeout.](docs/images/navigation.svg)
 
----
+- **Navigation · 19.2 s** — Both commands drop to zero, 300 ms after the last sensor sample. Restoring data alone cannot restart the rover.
+- **Photography · 6.2 s** — A simulated smile triggers one capture decision and a two-second cooldown. The replay never opens the camera.
 
-## System Architecture
+## System design
 
-```text
-+-------------------------------+
-|        High-Level Layer       |
-|        ROS + OpenCV           |
-|-------------------------------|
-| light_receive_data.cpp        |
-| - Navigation state machine    |
-| - Beacon search / approach    |
-|                               |
-| smile_photo_node.cpp          |
-| - Hand detection              |
-| - Face / smile detection      |
-| - Auto photo capture          |
-+---------------+---------------+
-                |
-                | ROS topics / serial communication
-                v
-+-------------------------------+
-|        Low-Level Layer        |
-|           Arduino            |
-|-------------------------------|
-| light_receive_data.ino        |
-| - Light / IR sensing          |
-| - PID motor control           |
-|                               |
-| smile_photo_node.ino          |
-| - cmd_vel motor execution     |
-| - Encoder-based PID control   |
-+---------------+---------------+
-                |
-                v
-+-------------------------------+
-|            Hardware           |
-|-------------------------------|
-| L298N motor driver            |
-| DC motors + encoders          |
-| Light sensor                  |
-| IR receiver                   |
-| Bumper switches               |
-| USB camera                    |
-+-------------------------------+
+```mermaid
+flowchart LR
+  A[Light + IR] --> N[Navigation]
+  B[BCM switches] --> N
+  C[Camera] --> V[OpenCV] --> P[Photo controller]
+  N -->|Twist| S[rosserial]
+  P -->|Twist| S
+  S --> D[Uno · Wheel PID] --> M[Motors]
+  M -->|Encoders| D
+  N -.-> T[Read-only monitor]
+  P -.-> T
 ```
 
----
+Run **one mode at a time**. Both launch files default to preview topics and leave the serial bridge off. In hardware mode the drive accepts normalized commands and disables PWM after 500 ms without a fresh command.
 
-## Project Structure
+| Layer | Implementation |
+| --- | --- |
+| Decisions | [Pure C++ controllers](catkin_ws/src/mobile_robot/include/mobile_robot) use timestamped observations. Unit tests run without ROS or GPIO. |
+| Perception | [OpenCV detector](catkin_ws/src/mobile_robot/src/photo_detector.cpp) uses motion and skin-color heuristics for gestures, then Haar cascades for faces and smiles. |
+| Hardware | [Shared Arduino drive](sketchbook/libraries/RobotDrive) handles direction, encoder feedback, PID and command expiry for both sketches. |
+| Telemetry | [Local monitor](monitor) displays recorded controller output or subscribes to ROS through a read-only Python bridge. |
 
-```text
-.
-├── light_receive_data.cpp      # ROS node for light / IR beacon navigation
-├── smile_photo_node.cpp        # ROS node for hand / face / smile interaction
-├── light_receive_data.ino      # Arduino firmware for navigation mode
-└── smile_photo_node.ino        # Arduino firmware for motion control in photo mode
+## Build and verify
+
+From the repository root with CMake 3.14+ and a C++14 compiler, run the host tests. OpenCV development files enable the additional detector test.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+cd build && ctest -C Release --output-on-failure
 ```
 
----
+For ROS, see [build and launch](docs/bringup.md). For firmware builds, integration tests and replay regeneration, see [verification](docs/testing.md).
 
-## File Descriptions
+> **Hardware status** — This revision has been tested with simulated inputs and compiled for the Uno. Verify motor polarity, IR thresholds and stopping behavior on the physical rover before driving.
 
-### `light_receive_data.cpp`
-ROS navigation node for autonomous movement.
-
-Main responsibilities:
-- subscribes to `light_data` and `ir_ratio`
-- publishes `cmd_vel`
-- reads bumper and GPIO input
-- controls robot behavior using a state machine
-- handles beacon search, approach, fallback, and obstacle recovery
-
-### `light_receive_data.ino`
-Arduino firmware for light / IR navigation mode.
-
-Main responsibilities:
-- reads analog light sensor data
-- measures IR low-ratio signal
-- publishes sensor data to ROS
-- receives `/cmd_vel`
-- controls wheel motors with PID and encoder feedback
-
-### `smile_photo_node.cpp`
-ROS vision node for interactive photo capture.
-
-Main responsibilities:
-- captures live video from camera
-- detects hand gesture as an interaction trigger
-- detects face and smile using OpenCV Haar cascades
-- adjusts robot position for better framing
-- saves captured photos automatically
-
-### `smile_photo_node.ino`
-Arduino firmware for photo interaction mode.
-
-Main responsibilities:
-- receives `/cmd_vel` from ROS
-- controls differential-drive motion
-- uses encoder-based PID speed control
-- stops safely if command updates are lost
-
----
-
-## Hardware
-
-- Raspberry Pi or Linux host running ROS
-- Arduino Uno
-- L298N motor driver
-- DC motors with encoders
-- Differential-drive chassis
-- Analog light sensor
-- IR receiver module
-- Bumper switches
-- USB camera
-
----
-
-## Software Stack
-
-- ROS 1
-- C++
-- Arduino
-- OpenCV
-- rosserial
-- PID_v1 library
-- wiringPi
-
----
-
-## Main Modes
-
-### 1. Light / IR Beacon Navigation
-In this mode, the robot moves autonomously while monitoring:
-
-- light intensity
-- IR beacon ratio
-- bumper input
-
-The robot uses a state machine to:
-- wait for start
-- move forward
-- recover from collisions
-- search for a beacon
-- approach the beacon when detected
-
-### 2. Smile Photo Interaction
-In this mode, the robot behaves like an interactive photo robot.
-
-Workflow:
-1. patrols by turning and pausing
-2. waits for a hand trigger
-3. switches to face and smile detection
-4. adjusts position if framing is poor
-5. captures a photo when a smile is detected consistently
-6. enters cooldown before restarting
-
----
-
-## ROS Topics
-
-### Published
-- `light_data` (`std_msgs/Int16`)
-- `ir_ratio` (`std_msgs/Float32`)
-- `cmd_vel` (`geometry_msgs/Twist`)
-
-### Used by the system
-- sensor data from Arduino to ROS
-- motion commands from ROS to Arduino
-
----
-
-## Dependencies
-
-Before running the project, make sure the following are installed:
-
-- ROS 1 environment
-- OpenCV with Haar cascade files
-- rosserial
-- wiringPi
-- Arduino IDE or Arduino CLI
-- PID_v1 Arduino library
-
-Typical cascade files used in this project:
-- `haarcascade_frontalface_default.xml`
-- `haarcascade_smile.xml`
-
----
-
-## Build and Run
-
-### 1. Upload Arduino firmware
-Choose the correct firmware depending on the demo mode:
-
-- `light_receive_data.ino` for navigation mode
-- `smile_photo_node.ino` for smile-photo mode
-
-### 2. Build your ROS workspace
-
-```bash
-catkin_make
-source devel/setup.bash
-```
-
-### 3. Run the ROS node
-
-Navigation mode:
-
-```bash
-rosrun your_package light_receive_data
-```
-
-Smile photo mode:
-
-```bash
-rosrun your_package smile_photo_node
-```
-
-> Replace `your_package` with your actual ROS package name.
-
----
-
-## Example Applications
-
-- Autonomous mobile robot demo
-- Interactive exhibition robot
-- Robotics course project
-- Embedded systems + ROS integration project
-- Computer vision based human-robot interaction prototype
-
----
-
-## Future Improvements
-
-- Replace Haar cascades with deep learning-based detection
-- Improve navigation robustness in complex environments
-- Add SLAM or localization support
-- Add remote monitoring or dashboard interface
-- Support voice interaction
-- Store metadata together with captured photos
-
----
-
-## Notes
-
-This repository demonstrates the integration of:
-
-- embedded motor control
-- sensor feedback
-- state-machine-based autonomy
-- ROS communication
-- vision-based interaction
-
-It is suitable for academic presentation, portfolio use, and further robotics development.
-
----
-
-## License
-
-This project is shared for academic and portfolio demonstration purposes.
+<sub>Shared for academic and portfolio demonstration purposes.</sub>

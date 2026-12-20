@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 345" width="1200" height="345" role="img" aria-labelledby="title desc">
+  <title id="title">Navigation controller replay</title>
+  <desc id="desc">Synthetic sensor inputs cause a light hold, reverse, beacon search and approach. A sensor timeout brings both commands to zero.</desc>
+  <rect width="1200" height="345" rx="22" fill="#0b1524"/>
+  <g font-family="Segoe UI,DejaVu Sans,sans-serif" font-size="19" fill="#a8bad0">
+    <text x="48" y="55" font-size="26" font-weight="bold" fill="#eef6ff">Navigation replay</text>
+    <text x="350" y="54" font-size="18">Synthetic inputs</text>
+    <path stroke="#68e4c4" stroke-width="5" d="M866 47h32"/>
+    <text x="911" y="54">Linear</text>
+    <path stroke="#92b2ff" stroke-width="5" d="M1014 47h32"/>
+    <text x="1059" y="54">Turn</text>
+    <path stroke="#25374c" d="M48 78H1152M80 154H1136M80 194H1136M80 274H1136"/>
+    <path stroke="#50647c" d="M80 234H1136"/>
+    <g font-family="Consolas,DejaVu Sans Mono,monospace" font-size="16" text-anchor="end">
+      <text x="61" y="160">+1</text><text x="61" y="240">0</text><text x="61" y="280">−.5</text>
+    </g>
+    <g stroke-width="4" stroke-linejoin="round" fill="none">
+      <path stroke="#68e4c4" d="M80 162H168V234H264.8V162H317.6V234H326.4V254H493.6V234H502.4V162H537.6V234H678.4V166H704.8V234H713.6V154H828V234H889.6V154H1021.6V234H1136"/>
+      <path stroke="#92b2ff" d="M80 238H168V234H264.8V238H317.6V234H502.4V238H537.6V234H546.4V154H678.4V238H704.8V234H713.6V238H828V234H889.6V238H1021.6V234H1136"/>
+    </g>
+    <g text-anchor="middle">
+      <g transform="translate(168 0)">
+      <text y="111" fill="#cbd8e8" font-weight="600">Light hold</text>
+      <text y="133" font-size="16">9.5 s</text>
+      <path stroke="#51647a" stroke-dasharray="4 5" d="M0 145V281"/>
+      <circle cy="234" r="5" fill="#cbd8e8" stroke="#0b1524" stroke-width="2"/>
+    </g><g transform="translate(317.6 0)">
+      <text y="111" fill="#cbd8e8" font-weight="600">Bumper</text>
+      <text y="133" font-size="16">11.2 s</text>
+      <path stroke="#51647a" stroke-dasharray="4 5" d="M0 145V281"/>
+      <circle cy="234" r="5" fill="#cbd8e8" stroke="#0b1524" stroke-width="2"/>
+    </g><g transform="translate(537.6 0)">
+      <text y="111" fill="#cbd8e8" font-weight="600">Search</text>
+      <text y="133" font-size="16">13.7 s</text>
+      <path stroke="#51647a" stroke-dasharray="4 5" d="M0 145V281"/>
+      <circle cy="234" r="5" fill="#cbd8e8" stroke="#0b1524" stroke-width="2"/>
+    </g><g transform="translate(704.8 0)">
+      <text y="111" fill="#cbd8e8" font-weight="600">IR lock</text>
+      <text y="133" font-size="16">15.6 s</text>
+      <path stroke="#51647a" stroke-dasharray="4 5" d="M0 145V281"/>
+      <circle cy="234" r="5" fill="#cbd8e8" stroke="#0b1524" stroke-width="2"/>
+    </g><g transform="translate(1021.6 0)">
+      <text y="111" fill="#ffc477" font-weight="600">Sensor timeout</text>
+      <text y="133" font-size="16">19.2 s</text>
+      <path stroke="#51647a" stroke-dasharray="4 5" d="M0 145V281"/>
+      <circle cy="234" r="5" fill="#ffc477" stroke="#0b1524" stroke-width="2"/>
+    </g>
+    </g>
+    <text x="80" y="318" font-size="16">8.5 s</text>
+    <text x="608" y="318" font-size="16" text-anchor="middle">Elapsed time  /  normalized commands</text>
+    <text x="1136" y="318" font-size="16" text-anchor="end">20.5 s</text>
+  </g>
+</svg>
