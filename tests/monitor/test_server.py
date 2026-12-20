@@ -1,0 +1,65 @@
+import http.client
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+from monitor.server import Handler, Telemetry
+
+
+class TelemetryTest(unittest.TestCase):
+    def test_snapshot(self):
+        now = 0.0
+        feed = Telemetry("navigation", clock=lambda: now)
+        self.assertEqual(feed.topic, "/rpi_light_nav/cmd_vel_preview")
+        self.assertEqual(feed.snapshot()["sample"][1:6], ["NO_SIGNAL", None, None, None, None])
+        feed.update("state", "CRUISE")
+        feed.update("command", (0.9, -0.05))
+        feed.update("light", 550)
+        feed.update("ir", 0.295)
+        self.assertEqual(feed.snapshot()["sample"][1:6], ["CRUISE", 0.9, -0.05, 550, 0.295])
+        now = 0.31
+        self.assertEqual(feed.snapshot()["sample"][2:6], [0.9, -0.05, None, None])
+        now = 0.51
+        self.assertEqual(feed.snapshot()["sample"][1:4], ["CRUISE", None, None])
+        now = 1.3
+        self.assertEqual(feed.snapshot()["sample"][1], "NO_SIGNAL")
+
+    def test_invalid_packets(self):
+        feed = Telemetry("photo", hardware=True)
+        self.assertEqual(feed.topic, "/cmd_vel")
+        feed.update("command", (float("inf"), 0))
+        feed.update("ir", float("nan"))
+        feed.update("light", 2000)
+        self.assertEqual(feed.snapshot()["sample"][2:6], [None] * 4)
+
+    def test_loopback(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            server.feed = None
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                def fetch(path, method="GET", headers=None):
+                    client = http.client.HTTPConnection(*server.server_address, timeout=3)
+                    try:
+                        client.request(method, path, headers=headers or {})
+                        response = client.getresponse()
+                        return response.status, response.read()
+                    finally:
+                        client.close()
+
+                self.assertEqual(json.loads(fetch("/api/snapshot")[1]), {"mode": "replay"})
+                for path in ["/", "/style.css", "/monitor.js", "/traces.js"]:
+                    status, data = fetch(path)
+                    self.assertEqual(status, 200)
+                    self.assertTrue(data)
+                server.feed = Telemetry("photo")
+                self.assertEqual(json.loads(fetch("/api/snapshot")[1])["topic"],
+                                 "/smile_photo_node/cmd_vel_preview")
+                self.assertEqual(fetch("/api/snapshot", "POST")[0], 501)
+                self.assertEqual(fetch("/../README.md")[0], 404)
+                self.assertEqual(fetch("/server.py")[0], 404)
+                self.assertEqual(fetch("/", headers={"Host": "outside.invalid"})[0], 403)
+            finally:
+                server.shutdown()
+                worker.join()

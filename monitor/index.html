@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rover telemetry</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="traces.js"></script>
+  <script defer src="monitor.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#68e4c4"/>
+        <path d="M10 26 20 9l10 17-10-5z" stroke="#0a2427" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="20" cy="28" r="2" fill="#0a2427"/>
+      </svg>
+      <strong>Rover <span>/</span> Telemetry</strong>
+      <span id="source" role="status">Connecting</span>
+    </header>
+    <div class="heading">
+      <div><div class="eyebrow">Controller state</div><h1 id="state">Waiting for data</h1></div>
+      <nav aria-label="Replay mode" id="modes" hidden>
+        <button id="navigation" aria-pressed="true">Navigation</button>
+        <button id="photo" aria-pressed="false">Photography</button>
+      </nav>
+    </div>
+    <div class="metrics">
+      <div><span>Linear input</span><strong id="linear">—</strong></div>
+      <div><span>Turn input</span><strong id="angular">—</strong></div>
+      <div><span id="third">Light · ADC</span><strong id="value3">—</strong></div>
+      <div><span id="fourth">IR · low time</span><strong id="value4">—</strong></div>
+    </div>
+    <div class="panels">
+      <section>
+        <div class="panel-title">
+          <h2>Drive commands</h2>
+          <span class="key">Linear</span><span class="key turn">Turn</span>
+        </div>
+        <div class="plot">
+          <div class="scale"><span>+1</span><span>0</span><span>−1</span></div>
+          <svg viewBox="0 0 800 200" preserveAspectRatio="none" role="img" aria-label="Normalized command history over time">
+            <path class="grid" d="M0 0H800M0 50H800M0 150H800M0 200H800"/>
+            <path class="zero" d="M0 100H800"/>
+            <path id="forward" class="trace"/>
+            <path id="turn" class="trace"/>
+            <path id="cursor" d="M0 0V200"/>
+          </svg>
+        </div>
+        <div class="controls">
+          <button id="play" hidden>Play</button>
+          <input type="range" min="0" value="0" step="1" aria-label="Replay position" id="seek" hidden>
+          <output id="time">0.0 s</output>
+        </div>
+      </section>
+      <section class="events">
+        <div class="panel-title"><h2 id="logTitle">Event log</h2></div>
+        <ol id="log"></ol>
+      </section>
+    </div>
+    <footer><span id="topic"></span><span>Read only · Normalized commands, ±1</span></footer>
+    <noscript>Enable JavaScript to inspect controller traces.</noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,83 @@
+:root {
+  color-scheme: dark;
+  --ink: #e8f0f7;
+  --muted: #9babbd;
+  --mint: #68e4c4;
+  --blue: #92b2ff;
+  --line: #293548;
+  --panel: #111c2b;
+  --mono: ui-monospace, Consolas, monospace;
+  font: 15px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #09111e;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0 }
+main { width: min(1120px, 91%); margin: 0 auto }
+header, .heading, nav, .panel-title, .controls, footer {
+  display: flex; align-items: center; gap: 14px;
+}
+header { height: 94px; border-bottom: 1px solid var(--line); font-size: 18px }
+header strong span { margin: 0 6px; color: #69798c }
+#source { margin-left: auto; font: 13px var(--mono); color: var(--mint) }
+#source::before { content: '●'; font-size: 11px; margin-right: 9px }
+#source.warn, h1.warn { color: #ffc477 }
+.heading { justify-content: space-between; margin: 42px 0 28px; flex-wrap: wrap }
+.eyebrow { font: 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .12em }
+h1 { font-size: clamp(27px, 4.2vw, 42px); line-height: 1.25; letter-spacing: -.035em; margin: 7px 0 0 }
+nav { border: 1px solid var(--line); padding: 4px; border-radius: 11px; gap: 0 }
+button {
+  background: transparent; font: 600 14px system-ui; padding: 10px 16px;
+  border: 0; border-radius: 7px; color: var(--muted); cursor: pointer;
+}
+button:hover { color: white }
+button[aria-pressed=true] { background: #233247; color: var(--ink) }
+.metrics, .panels { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+section, .metrics > div { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px }
+.metrics span, footer, .key { font-size: 13px; color: var(--muted) }
+.metrics strong { display: block; font: 500 clamp(22px, 3.2vw, 33px) var(--mono); margin-top: 7px }
+#linear { color: var(--mint) }
+#angular { color: var(--blue) }
+.panels { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); margin-top: 16px }
+h2 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: -.02em }
+.key::before { content: ""; display: inline-block; height: 3px; width: 14px; background: var(--mint); margin: 0 6px 3px 0 }
+.turn::before { background: var(--blue) }
+.plot { display: flex; margin: 32px 0 24px; gap: 12px }
+.scale { font: 12px var(--mono); color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; text-align: right }
+.plot svg { width: 100%; height: 200px; overflow: visible }
+.plot path { vector-effect: non-scaling-stroke; stroke: var(--line); fill: none }
+.plot .zero { stroke: #475569 }
+.plot .trace { stroke-width: 2.5; stroke-linejoin: round }
+#turn { stroke: var(--blue) }
+#forward { stroke: var(--mint) }
+#cursor { stroke: white; stroke-width: 1.5; stroke-dasharray: 4 4 }
+#play { min-width: 90px; color: #0a2924; background: var(--mint) }
+#play:hover { background: #b3ffea }
+#seek { width: 100%; min-width: 30px; accent-color: var(--mint); cursor: pointer }
+output { font: 13px var(--mono); white-space: nowrap; margin-left: auto }
+ol { padding: 0; margin: 18px 0 0; list-style: none; height: 260px; overflow-y: auto; scrollbar-color: #3a4e65 transparent }
+li { border-top: 1px solid var(--line); font-size: 14px }
+li button, li div { display: flex; align-items: baseline; padding: 12px 2px; width: 100%; text-align: left; font-weight: 450; color: var(--ink) }
+li button:hover { background: #1a2a3d }
+li.future button { color: var(--muted) }
+li.current button, li.current div { color: var(--mint) }
+li span { font: 12px var(--mono); display: inline-block; min-width: 64px; color: var(--muted) }
+footer { padding: 22px 0; justify-content: space-between; flex-wrap: wrap }
+#topic { font-family: var(--mono); overflow-wrap: anywhere }
+@media (max-width: 800px) {
+  .panels { grid-template-columns: 100% }
+  .metrics { grid-template-columns: 1fr 1fr }
+  .metrics > div, section { padding: 16px }
+  .metrics, .panels { gap: 10px }
+  .heading { margin: 25px 0 19px }
+  .panel-title, .controls { gap: 8px }
+  .plot svg { height: 160px }
+  header { font-size: 15px; gap: 9px; height: 75px }
+  header svg { width: 30px }
+  #source { font-size: 11px; text-align: right }
+  .key::before { width: 8px; margin-right: 3px }
+  h2 { font-size: 15px }
+  #play { min-width: 68px; padding: 10px }
+  output { font-size: 11px }
+}
