@@ -1,240 +1,77 @@
 #include <Arduino.h>
-#include <PID_v1.h>
-#include <ros.h>
-#include <geometry_msgs/Twist.h>
-#include <std_msgs/Int16.h>
+#include <RobotDrive.h>
+#include <RosDrive.h>
 #include <std_msgs/Float32.h>
+#include <std_msgs/Int16.h>
+#include "BeaconSensors.h"
 
-const int LIGHT_PIN = A0;                  
-const unsigned long LIGHT_PUB_MS = 50;     
-std_msgs::Int16 light_msg;
+constexpr uint8_t lightPin = A0;
+constexpr uint8_t irPin = 13;
+constexpr uint32_t publishUs = 50000;  // 20 Hz
+constexpr uint32_t lightSpacingUs = 500;
+constexpr float irAlpha = 0.6f;
 
+robot::RosDrive<2> drive;
+std_msgs::Int16 light;
+std_msgs::Float32 irRatio;
+ros::Publisher lightPublisher("light_data", &light);
+ros::Publisher irPublisher("ir_ratio", &irRatio);
 
-const int IR_PIN = 13;                     // IR receiver Signal/Output 在 D13
-const unsigned long IR_PUB_MS = 50;        // 20 Hz
-std_msgs::Float32 ir_ratio_msg;
+LightSamples samples;
+volatile IrWindow ir;
+uint32_t windowStartUs, lastLightUs;
 
-
-const bool INVERT_LEFT  = false;
-const bool INVERT_RIGHT = false;
-const int  PWM_MAX      = 250;
-const int  PWM_MIN_FWD  = 60;
-const int  PWM_MIN_BACK = 100;
-const int  PWM_MIN_TURN = 80;
-const int  MAX_SETPOINT = 260;
-const int  SAMPLE_MS    = 100;
-
-
-const int enA = 5, in1 = 8,  in2 = 9;     // left
-const int enB = 6, in3 = 10, in4 = 11;    // right
-
-
-const byte encoderA_A = 2, encoderA_B = 4; // 左 D2=INT0, D4
-const byte encoderB_A = 3, encoderB_B = 7; // 右 D3=INT1, D7
-volatile long countA = 0, countB = 0;
-volatile byte lastA = LOW, lastB = LOW;
-volatile bool dirA = true, dirB = true;
-
-// PID
-double SetpointA=0, InputA=0, OutputA=0;
-double SetpointB=0, InputB=0, OutputB=0;
-double Kp=0.6, Ki=6.5, Kd=0.0;
-PID pidA(&InputA,&OutputA,&SetpointA,Kp,Ki,Kd,DIRECT);
-PID pidB(&InputB,&OutputB,&SetpointB,Kp,Ki,Kd,DIRECT);
-
-// ROS
-ros::NodeHandle nh;
-ros::Publisher  pub_light("light_data", &light_msg);
-ros::Publisher  pub_ir("ir_ratio", &ir_ratio_msg);
-
-volatile float cmd_lin=0.0f, cmd_ang=0.0f;
-
-// TOOLS
-inline int pickFloor(double sp, double lin, double ang){
-  if (sp == 0) return 0;
-  if (lin < -0.05 && fabs(ang) < 0.1) return PWM_MIN_BACK;
-  if (fabs(lin) < 0.05 && fabs(ang) >= 0.1) return PWM_MIN_TURN;
-  return PWM_MIN_FWD;
+#if defined(__AVR_ATmega328P__)
+// Uno D13 is PB5 (PCINT5). D2 and D3 already handle the wheel encoders.
+ISR(PCINT0_vect) {
+  ir.record(micros(), digitalRead(irPin) == LOW);
 }
-inline int withFloor(double out, double sp, double lin, double ang){
-  if (sp == 0) return 0;
-  int pwm = (int)out;
-  int floor = pickFloor(sp, lin, ang);
-  if (pwm < floor) pwm = floor;
-  if (pwm > PWM_MAX) pwm = PWM_MAX;
-  return pwm;
-}
-inline void setWheel(int pwmPin,int inA,int inB,double setpoint,int pwmCmd,bool invert){
-  bool forward = (setpoint >= 0);
-  if (invert) forward = !forward;
-  if (forward){ digitalWrite(inA,LOW);  digitalWrite(inB,HIGH); }
-  else        { digitalWrite(inA,HIGH); digitalWrite(inB,LOW);  }
-  analogWrite(pwmPin, pwmCmd);
-}
+#endif
 
-// ISR
-void isrEncA(){
-  int s=digitalRead(encoderA_A);
-  if((lastA==LOW)&&(s==HIGH)) dirA=(digitalRead(encoderA_B)==HIGH);
-  lastA=s;
-  if(!dirA) countA++; else countA--;
-}
-void isrEncB(){
-  int s=digitalRead(encoderB_A);
-  if((lastB==LOW)&&(s==HIGH)) dirB=(digitalRead(encoderB_B)==HIGH);
-  lastB=s;
-  if(!dirB) countB++; else countB--;
-}
+void setup() {
+  drive.begin(robot::navigation);
+  drive.node.advertise(lightPublisher);
+  drive.node.advertise(irPublisher);
+  pinMode(lightPin, INPUT);
+  analogReference(DEFAULT);
+  pinMode(irPin, INPUT);
 
-
-void cmdVelCb(const geometry_msgs::Twist& m){
-  cmd_lin=(float)m.linear.x;
-  cmd_ang=(float)m.angular.z;
-  float L = cmd_lin - cmd_ang;
-  float R = cmd_lin + cmd_ang;
-  if (L>1) L=1; if (L<-1) L=-1;
-  if (R>1) R=1; if (R<-1) R=-1;
-  SetpointA = L * MAX_SETPOINT;
-  SetpointB = R * MAX_SETPOINT;
-}
-ros::Subscriber<geometry_msgs::Twist> sub_cmd("/cmd_vel", &cmdVelCb);
-
-// PID UPDATE
-void updatePID(){
-  long pa,pb;
   noInterrupts();
-  pa = countA; countA = 0;
-  pb = countB; countB = 0;  
+  windowStartUs = micros();
+  ir.record(windowStartUs, digitalRead(irPin) == LOW);
+#if defined(__AVR_ATmega328P__)
+  PCMSK0 |= _BV(PCINT5);
+  PCICR |= _BV(PCIE0);
+#endif
   interrupts();
-
-  InputA = abs(pa);
-  InputB = abs(pb);
-  pidA.Compute();
-  pidB.Compute();
-
-  int pwmA = withFloor(OutputA, SetpointA, cmd_lin, cmd_ang);
-  int pwmB = withFloor(OutputB, SetpointB, cmd_lin, cmd_ang);
-
-  setWheel(enA,in1,in2,SetpointA,pwmA,INVERT_LEFT);
-  setWheel(enB,in3,in4,SetpointB,pwmB,INVERT_RIGHT);
 }
 
-// IR RATIO
-float sampleIrRatioMicros(unsigned long window_us){
-  unsigned long t_start = micros();
-  unsigned long t_high = 0, t_low = 0;
+void loop() {
+  drive.spin();
+  const uint32_t now = micros();
+#if !defined(__AVR_ATmega328P__)
+  ir.record(now, digitalRead(irPin) == LOW);
+#endif
+  if (!samples.full() && now - lastLightUs >= lightSpacingUs) {
+    samples.add(analogRead(lightPin));
+    lastLightUs = now;
+  }
+  if (now - windowStartUs < publishUs) return;
 
-  int last = digitalRead(IR_PIN);
-  unsigned long t_edge = micros();
+  noInterrupts();
+  const uint32_t endUs = micros();
+  const uint32_t lowUs = ir.finish(endUs);
+  interrupts();
+  const float ratio = static_cast<float>(lowUs) / (endUs - windowStartUs);
+  irRatio.data += irAlpha * (ratio - irRatio.data);
+  windowStartUs = endUs;
 
-  while ((micros() - t_start) < window_us){
-    int v = digitalRead(IR_PIN);
-    unsigned long now = micros();
-    if (v != last){
-      if (last == HIGH) t_high += (now - t_edge);
-      else              t_low  += (now - t_edge);
-      last  = v;
-      t_edge = now;
+  if (drive.node.connected()) {
+    if (samples.full()) {
+      light.data = samples.trimmedMean();
+      lightPublisher.publish(&light);
     }
+    irPublisher.publish(&irRatio);
   }
-  unsigned long now = micros();
-  if (last == HIGH) t_high += (now - t_edge);
-  else              t_low  += (now - t_edge);
-
-  unsigned long total = t_high + t_low;
-  if (total == 0) return 0.0f;
-  return (float)t_low / (float)total;  
+  samples = LightSamples();
 }
-
-float ir_ema = 0.0f;                 
-const float IR_EMA_ALPHA = 0.6f;    
-const unsigned long IR_ONE_WINDOW_US = 15000; 
-const int IR_MULTI_N = 3;                       
-
-float measureIrRatio(){
-  float acc = 0.0f;
-  for (int i=0;i<IR_MULTI_N;i++){
-    acc += sampleIrRatioMicros(IR_ONE_WINDOW_US);
-  }
-  float avg = acc / (float)IR_MULTI_N;
-  // EMA
-  ir_ema = IR_EMA_ALPHA * avg + (1.0f - IR_EMA_ALPHA) * ir_ema;
-  if (ir_ema < 0.0f) ir_ema = 0.0f;
-  if (ir_ema > 1.0f) ir_ema = 1.0f;
-  return ir_ema;
-}
-
-
-unsigned long lastPID=0, lastLightPub=0, lastIrPub=0;
-
-void setup(){
-
-  pinMode(in1,OUTPUT); pinMode(in2,OUTPUT); pinMode(enA,OUTPUT);
-  pinMode(in3,OUTPUT); pinMode(in4,OUTPUT); pinMode(enB,OUTPUT);
-  analogWrite(enA,0);  analogWrite(enB,0);
-
-
-  pinMode(encoderA_A,INPUT); pinMode(encoderA_B,INPUT);
-  pinMode(encoderB_A,INPUT); pinMode(encoderB_B,INPUT);
-  attachInterrupt(0, isrEncA, CHANGE); // D2
-  attachInterrupt(1, isrEncB, CHANGE); // D3
-
-
-  pinMode(LIGHT_PIN, INPUT);
-  analogReference(DEFAULT); 
-
-
-  pinMode(IR_PIN, INPUT);  
-
-  // PID
-  pidA.SetSampleTime(SAMPLE_MS);
-  pidB.SetSampleTime(SAMPLE_MS);
-  pidA.SetOutputLimits(0, PWM_MAX);
-  pidB.SetOutputLimits(0, PWM_MAX);
-  pidA.SetMode(AUTOMATIC);
-  pidB.SetMode(AUTOMATIC);
-
-  // ROS
-  nh.getHardware()->setBaud(115200);
-  nh.initNode();
-  nh.subscribe(sub_cmd);
-  nh.advertise(pub_light);
-  nh.advertise(pub_ir);
-}
-
-void loop(){
-  nh.spinOnce();
-  unsigned long now = millis();
-
-
-  if (now - lastLightPub >= LIGHT_PUB_MS){
-    lastLightPub = now;
-    const int N = 10;
-    int sum = 0, vmin = 1023, vmax = 0;
-    for(int i=0;i<N;i++){
-      int v = analogRead(LIGHT_PIN);
-      sum += v;
-      if (v<vmin) vmin=v;
-      if (v>vmax) vmax=v;
-      delayMicroseconds(500);
-    }
-    int avg = (sum - vmin - vmax) / (N - 2);
-    light_msg.data = avg;
-    pub_light.publish(&light_msg);
-  }
-
-
-  if (now - lastIrPub >= IR_PUB_MS){
-    lastIrPub = now;
-    float ratio = measureIrRatio();
-    ir_ratio_msg.data = ratio;
-    pub_ir.publish(&ir_ratio_msg);
-  }
-
-
-  if (now - lastPID >= SAMPLE_MS){
-    lastPID = now;
-    updatePID();
-  }
-}
-

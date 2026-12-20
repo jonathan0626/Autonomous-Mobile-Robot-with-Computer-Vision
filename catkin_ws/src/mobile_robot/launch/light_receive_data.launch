@@ -1,36 +1,18 @@
 <launch>
+  <arg name="dry_run" default="true"/>
+  <arg name="port" default="/dev/ttyACM0"/>
+  <arg name="baud" default="115200"/>
+  <arg name="auto_start" default="false"/>
+  <arg name="beacon_profile" default="600"/>
 
-  <node pkg="rosserial_python" type="serial_node.py" name="connect_arduino" output="screen">
-    <param name="~port" value="/dev/ttyACM0"/>
-    <param name="~baud" value="115200"/>
+  <include unless="$(arg dry_run)" file="$(find mobile_robot)/launch/serial.launch">
+    <arg name="port" value="$(arg port)"/>
+    <arg name="baud" value="$(arg baud)"/>
+  </include>
+  <node pkg="mobile_robot" type="lightreceivedata" name="rpi_light_nav" output="screen" required="true">
+    <rosparam command="load" file="$(find mobile_robot)/config/navigation.yaml"/>
+    <param name="dry_run" type="bool" value="$(arg dry_run)"/>
+    <param name="auto_start" type="bool" value="$(arg auto_start)"/>
+    <param name="beacon_profile" type="int" value="$(arg beacon_profile)"/>
   </node>
-
-  <!-- Raspberry Pi control node -->
-  <node pkg="mobile_robot" type="lightreceivedata" name="rpi_light_nav" output="screen">
-    <env name="WIRINGPI_GPIOMEM" value="1"/>
-
-    <!-- light sensor thresholds -->
-    <param name="light_bright_thresh" value="200"/>
-    <param name="light_dark_thresh"  value="260"/>
-
-    <!-- turning direction / bump config -->
-    <param name="turn_right_positive" value="true"/>
-    <param name="bump_pull" value="0"/>
-
-    <!-- ignore strong ambient light -->
-    <param name="glare_factor" value="0.80"/>
-
-    <!-- small trim to keep robot straight -->
-    <param name="fwd_trim_left" value="0.05"/>
-
-    <!-- Beacon1_600 detection range -->
-    <param name="beacon_ratio_min" value="0.27"/>
-    <param name="beacon_ratio_max" value="0.32"/>
-
-    <!-- exit window for beacon tracking -->
-    <param name="beacon_exit_min" value="0.24"/>
-    <param name="beacon_exit_max" value="0.35"/>
-
-  </node>
-
 </launch>

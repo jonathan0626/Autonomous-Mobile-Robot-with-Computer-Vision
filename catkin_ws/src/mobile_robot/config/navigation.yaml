@@ -1,0 +1,17 @@
+# ADC values decrease with illumination. Ignore glare below the bright threshold
+# times glare_factor. The dark threshold provides hysteresis.
+light_bright_thresh: 200
+light_dark_thresh: 260
+light_win: 5
+glare_factor: 0.8
+sensor_timeout_sec: 0.30
+
+turn_right_positive: true
+fwd_trim_left: 0.05
+bump_pull: 0  # 0 = external bias, 1 = internal pull-up
+
+# Low fraction at the IR receiver, profile 600. Tune using the actual beacon.
+beacon_ratio_min: 0.27
+beacon_ratio_max: 0.32
+beacon_exit_min: 0.24
+beacon_exit_max: 0.35

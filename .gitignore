@@ -1,0 +1,16 @@
+/build/
+/catkin_ws/build*/
+/catkin_ws/devel*/
+/catkin_ws/install*/
+/catkin_ws/logs/
+/catkin_ws/.catkin_tools/
+/catkin_ws/.catkin_workspace
+/catkin_ws/src/CMakeLists.txt
+__pycache__/
+*.py[cod]
+/photos/
+*.bag
+*.bag.active
+.vscode/
+.idea/
+.DS_Store
