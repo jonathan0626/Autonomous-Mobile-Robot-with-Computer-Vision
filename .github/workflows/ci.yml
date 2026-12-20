@@ -1,0 +1,66 @@
+name: Rover checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  ros:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the native ROS 1 and OpenCV packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            g++ make cmake catkin libroscpp-dev libstd-msgs-dev libgeometry-msgs-dev \
+            libopencv-dev opencv-data python3-roslaunch python3-rospy python3-geometry-msgs \
+            python3-rosmaster python3-rosgraph python3-rospkg python3-rostest rosbash
+      - name: Test controllers, drive and detector
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j2
+          ctest --test-dir build --output-on-failure
+          models=/usr/share/opencv4/haarcascades
+          ./build/photo_detector_test "$models/haarcascade_frontalface_default.xml" "$models/haarcascade_smile.xml"
+      - name: Verify reproducible traces and README figure
+        run: |
+          ./build/rover_replay > build/traces.js
+          cmp monitor/traces.js build/traces.js
+          cp docs/images/navigation.svg build/navigation.svg
+          python3 tools/plot.py
+          cmp docs/images/navigation.svg build/navigation.svg
+      - name: Build and exercise both dry-run nodes
+        run: bash tests/ros/check.sh
+
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests/monitor
+      - run: node tests/monitor/replay.test.js
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+        with:
+          version: "1.6.1"
+      - name: Compile both Uno variants
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr@1.8.8
+          arduino-cli compile --fqbn arduino:avr:uno --libraries sketchbook/libraries sketchbook/light_receive_data
+          arduino-cli compile --fqbn arduino:avr:uno --libraries sketchbook/libraries sketchbook/smile_photo_node
