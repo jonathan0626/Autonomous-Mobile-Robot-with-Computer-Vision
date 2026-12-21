@@ -8,6 +8,20 @@ from monitor.server import Handler, Telemetry
 
 
 class TelemetryTest(unittest.TestCase):
+    def test_session_and_expiry(self):
+        now = 0
+        feed = Telemetry("photo", clock=lambda: now)
+        feed.update("command", (0.2, 0))
+        first = feed.snapshot()
+        self.assertEqual(first["command_ttl_ms"], 500)
+        now = 0.499
+        self.assertEqual(feed.snapshot()["sample"][2], 0.2)
+        now = 0.5
+        self.assertIsNone(feed.snapshot()["sample"][2])
+        self.assertEqual(feed.snapshot()["session"], first["session"])
+        restarted = Telemetry("photo", clock=lambda: now)
+        self.assertNotEqual(restarted.snapshot()["session"], first["session"])
+
     def test_snapshot(self):
         now = 0.0
         feed = Telemetry("navigation", clock=lambda: now)

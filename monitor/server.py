@@ -7,6 +7,9 @@ import math
 from pathlib import Path
 import threading
 import time
+import uuid
+
+COMMAND_TTL_MS = 500
 
 ASSETS = {
     "/": ("index.html", "text/html"),
@@ -24,6 +27,7 @@ class Telemetry:
         self.mode = mode
         self.node = "/rpi_light_nav" if mode == "navigation" else "/smile_photo_node"
         self.topic = "/cmd_vel" if hardware else self.node + "/cmd_vel_preview"
+        self.session = uuid.uuid4().hex
         self.clock = clock
         self.start = clock()
         self.values = {}
@@ -41,7 +45,7 @@ class Telemetry:
                 stamp, value = self.values.get(key, (0, default))
                 return value if now - stamp < ttl else default
 
-            linear, angular = read("command", 0.5, (None, None))
+            linear, angular = read("command", COMMAND_TTL_MS / 1000, (None, None))
             if not all(v is not None and math.isfinite(v) for v in (linear, angular)):
                 linear = angular = None
             light = read("light", 0.30)
@@ -52,7 +56,10 @@ class Telemetry:
                 light if light is not None and 0 <= light <= 1023 else None,
                 ir if ir is not None and 0 <= ir <= 1 else None, "",
             ]
-            return {"mode": self.mode, "topic": self.topic, "sample": sample}
+            return {
+                "mode": self.mode, "topic": self.topic, "sample": sample,
+                "session": self.session, "command_ttl_ms": COMMAND_TTL_MS,
+            }
 
     def subscribe(self):
         import rospy

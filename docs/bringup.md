@@ -50,6 +50,8 @@ python3 monitor/server.py --mode photo
 
 The default feed reads the selected preview topic. Add `--hardware` to observe the shared `/cmd_vel` stream. The bridge binds only to loopback, subscribes to ROS and serves static assets and `GET /api/snapshot`. It has no drive controls or camera endpoint. Expired readings become dashes. Live snapshots are sampled and may miss brief transitions.
 
+The command plot leaves a gap when a reading expires or the monitor goes **500 ms** without a snapshot. A gap means the monitor lacks continuous observations. Use the numeric readout to distinguish a recorded zero from missing data. The plot and event log reset on disconnect, bridge restart or a change of mode or topic.
+
 | ROS topic | Message | Meaning |
 | --- | --- | --- |
 | `/light_data` | `std_msgs/Int16` | Trimmed ADC mean from A0, 0–1023. Lower means brighter. |
