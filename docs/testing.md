@@ -12,6 +12,7 @@ cmake --build build --config Release
 (cd build && ctest -C Release --output-on-failure)
 python3 -m unittest discover -s tests/monitor
 node tests/monitor/replay.test.js
+node --test tests/monitor/demo.test.js
 ```
 
 The C++ suite requires CMake 3.14+ and C++14. The monitor tests use standard Python 3 and Node.js 18+ libraries.
@@ -23,6 +24,7 @@ The C++ suite requires CMake 3.14+ and C++14. The monitor tests use standard Pyt
 | [Photo detector](../tests/vision/photo_detector_test.cpp) | Synthetic motion, invalid inputs and optional cascade loading, built when OpenCV is available |
 | [Drive](../tests/firmware) | Production PID code with simulated pins, reverse transitions, command expiry, timer wrap and sensor sampling |
 | [Monitor](../tests/monitor) | Snapshot expiry, loopback routes, replay controls and live values in a lightweight DOM stub |
+| [Playground](../tests/monitor/demo.test.js) | Beacon tracking, replay timing and the same 300 ms sensor cutoff across forecast steps and animation frames |
 
 With OpenCV 4 and `opencv-data` on Linux, also check that the real classifiers load.
 
