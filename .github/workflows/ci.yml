@@ -64,3 +64,40 @@ jobs:
           arduino-cli core install arduino:avr@1.8.8
           arduino-cli compile --fqbn arduino:avr:uno --libraries sketchbook/libraries sketchbook/light_receive_data
           arduino-cli compile --fqbn arduino:avr:uno --libraries sketchbook/libraries sketchbook/smile_photo_node
+
+  playground:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify the interactive rover demo
+        run: |
+          python3 tools/build_demo.py
+          node --test tests/monitor/demo.test.js
+          for script in build/pages/*.js; do node --check "$script"; done
+      - name: Package the tested demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/pages
+
+  deploy:
+    needs: [ros, monitor, firmware, playground]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
