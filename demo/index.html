@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#09121e">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; img-src data:">
+  <title>Rover Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./traces.js"></script>
+  <script defer src="./model.js"></script>
+  <script defer src="./draw.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><svg viewBox="0 0 42 34" width="42" height="34" aria-hidden="true">
+    <path d="M2 20 11 9h12l6 6h8l4 5v4H2Z M16 11V4h4v7" fill="currentColor"/>
+    <circle cx="18" cy="4" r="3.5" fill="currentColor"/>
+    <g fill="#09121e" stroke="currentColor" stroke-width="3">
+      <circle cx="8" cy="26" r="5"/><circle cx="21" cy="26" r="5"/><circle cx="34" cy="26" r="5"/>
+    </g></svg> Rover Lab</div>
+  <nav aria-label="Experiment">
+    <button data-mode="lab" aria-pressed="true">Playground</button>
+    <button data-mode="navigation">Navigation</button>
+    <button data-mode="photo">Photography</button>
+  </nav>
+  <span class="status"><i></i> Runs locally</span>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><h1 id="title">Beacon tracking</h1>
+      <p id="hint">Drag the beacon or tap the map to change the target.</p></div>
+    <div class="actions">
+      <button id="reset" aria-label="Reset" title="Reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
+      <button id="run"><svg viewBox="0 0 24 24"><path id="play" d="M6 3v18l14-9z"/></svg><span id="run-label">Run rover</span></button>
+    </div>
+  </div>
+  <section class="workbench">
+    <div class="plot">
+      <div class="legend"><span id="source">Interactive model</span><small id="time">0.0 s</small></div>
+      <canvas id="map" width="780" height="490" tabindex="0" aria-label="Interactive beacon map. Arrow keys move the beacon." aria-describedby="hint"></canvas>
+      <div id="timeline" hidden><input id="seek" type="range" min="0" step="1" value="0" aria-label="Replay time"></div>
+    </div>
+    <aside>
+      <div class="heading"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg> Controller</div>
+      <h2 id="state" aria-live="polite"></h2>
+      <p id="why"></p>
+      <div class="signals">
+        <div class="metric"><span id="field">IR ratio</span><strong id="reading"></strong></div>
+        <div class="rail"><i id="band"></i><b id="marker"></b></div>
+        <small id="detail"></small>
+      </div>
+      <div class="motors">
+        <div><span>Forward</span><strong id="linear"></strong></div>
+        <div><span>Steering</span><strong id="angular"></strong></div>
+      </div>
+      <button id="signal">Cut sensor feed</button>
+    </aside>
+  </section>
+  <section class="bottom">
+    <div class="heading" id="bottom-title">Drive commands</div>
+    <div class="key"><span>Forward</span><span>Steering</span></div>
+    <canvas id="graph" aria-label="Normalized command history, from minus one to plus one"></canvas>
+    <div id="events" hidden></div>
+  </section>
+  <footer id="note"></footer>
+</main>
+</body></html>

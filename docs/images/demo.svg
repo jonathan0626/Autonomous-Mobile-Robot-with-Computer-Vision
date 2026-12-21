@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="54" viewBox="0 0 232 54" role="img" aria-label="Launch the interactive rover simulator">
+  <defs>
+    <linearGradient id="base" x2="1" y2="0.6">
+      <stop stop-color="#ffc45b"/>
+      <stop offset="1" stop-color="#ffac3b"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="231" height="53" rx="13" fill="url(#base)" stroke="#ffc666" stroke-opacity=".55"/>
+  <g transform="translate(14 13) scale(.82)" fill="#142030">
+    <path d="M2 20 11 9h12l6 6h8l4 5v4H2Z M16 11V4h4v7"/>
+    <circle cx="18" cy="4" r="3.5"/>
+    <g stroke="#ffc45b" stroke-width="2.5">
+      <circle cx="8" cy="26" r="5"/><circle cx="21" cy="26" r="5"/><circle cx="34" cy="26" r="5"/>
+    </g>
+  </g>
+  <path stroke="#142030" opacity=".23" d="M59 16v22"/>
+  <text x="129" y="33" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="15" text-anchor="middle" fill="#142030">Open Rover Lab</text>
+  <path d="M199 33l12-12m-11 0h11v11" fill="none" stroke="#142030" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,6 +1,12 @@
 ![Autonomous Rover — infrared beacon navigation and smile-triggered photos with ROS, OpenCV and Arduino](docs/cover.png)
 
 <p align="center">
+  <a href="https://jonathan0626.github.io/Autonomous-Mobile-Robot-with-Computer-Vision/"><img src="./docs/images/demo.svg" width="232" alt="Launch the interactive rover simulator"></a>
+  <br>
+  <sub>Drag the beacon, run the rover and interrupt its sensor feed.</sub>
+</p>
+
+<p align="center">
   <a href="#system-design"><strong>System design</strong></a> &nbsp;·&nbsp;
   <a href="docs/bringup.md">Hardware guide</a> &nbsp;·&nbsp;
   <a href="#build-and-verify">Build</a> &nbsp;·&nbsp;
@@ -9,9 +15,20 @@
 
 ## Try the replay
 
+Select **Run rover** in the [playground](https://jonathan0626.github.io/Autonomous-Mobile-Robot-with-Computer-Vision/). Tap the map to move the beacon behind the rover. Watch the steering command change as the rover searches. Select **Cut sensor feed** to see how it stops.
+
+The playground uses a simplified motion model. **Navigation** and **Photography** replay the C++ controllers’ responses to synthetic inputs. Neither mode sends commands to hardware.
+
+<a href="https://jonathan0626.github.io/Autonomous-Mobile-Robot-with-Computer-Vision/">
+  <picture>
+    <source media="(max-width: 520px)" srcset="./docs/images/lab-mobile.webp">
+    <img src="./docs/images/lab.webp" width="100%" alt="Rover Lab with a draggable infrared beacon, simulated field of view and drive commands">
+  </picture>
+</a>
+
 At **19.2 s**, the navigation controller sets both speed and steering commands to zero, **300 ms** after the last sensor reading.
 
-Clone the repository, open [`monitor/index.html`](monitor/index.html) locally and press **Play**. The traces show how the rover’s C++ controllers respond to synthetic inputs. Playback runs offline without ROS or robot hardware.
+For offline playback, open [the local monitor](monitor/index.html) and press **Play**. To build the interactive site, run `python3 tools/build_demo.py` from the project root and serve `build/pages/` over HTTP. The static build excludes the ROS bridge.
 
 ![Controller output between 8.5 and 20.5 seconds. The rover holds, reverses, searches for a beacon, tracks it and stops on a sensor timeout.](docs/images/navigation.svg)
 
