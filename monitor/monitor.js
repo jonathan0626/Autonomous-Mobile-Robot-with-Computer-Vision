@@ -9,27 +9,29 @@ const wheel = value => Math.max(-1, Math.min(1, value));
 const label = state => state.toLowerCase().split("_").map(word =>
   word === "ir" ? "IR" : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
-function graph(samples, channel) {
+function graph(samples, channel, maxGap) {
   const first = samples[0][0];
   const duration = Math.max(1, samples[samples.length - 1][0] - first);
-  let path = "", connected = false;
+  let path = "", previousTime = null;
   for (const row of samples) {
     const value = row[channel];
     if (value === null) {
-      connected = false;
+      previousTime = null;
       continue;
     }
     const x = ((row[0] - first) * 800 / duration).toFixed(2);
     const y = (100 - 100 * wheel(value)).toFixed(2);
+    const connected = previousTime !== null && row[0] - previousTime < maxGap;
     path += connected ? "H" + x + "V" + y : "M" + x + " " + y;
-    connected = true;
+    previousTime = row[0];
   }
   return path;
 }
 
-function draw(samples) {
-  byId("forward").setAttribute("d", graph(samples, 2));
-  byId("turn").setAttribute("d", graph(samples, 3));
+function draw(samples, maxGap = Infinity) {
+  byId("cursor").setAttribute("visibility", "visible");
+  byId("forward").setAttribute("d", graph(samples, 2, maxGap));
+  byId("turn").setAttribute("d", graph(samples, 3, maxGap));
 }
 
 function display(mode, row) {
@@ -68,6 +70,7 @@ function replay() {
   const play = byId("play"), seek = byId("seek"), log = byId("log");
   byId("modes").hidden = seek.hidden = play.hidden = false;
   byId("source").textContent = "Simulated replay";
+  byId("source").classList.toggle("warn", false);
   byId("topic").textContent = "Synthetic inputs · C++ controller output";
   byId("logTitle").textContent = "Jump to event";
   let timer, mode, rows, events, current;
@@ -132,25 +135,33 @@ function replay() {
   select("navigation");
 }
 
-let historyRows = [];
-function live({mode, topic, sample}) {
+let historyRows = [], previous;
+function resetHistory() {
+  previous = undefined;
+  historyRows = [];
+  byId("log").replaceChildren();
+}
+
+function live(snapshot) {
+  const {mode, topic, sample, session, command_ttl_ms: maxGap = 500} = snapshot;
   const log = byId("log");
-  const previous = historyRows[historyRows.length - 1];
-  if (previous && sample[0] < previous[0]) {
-    historyRows = [];
-    log.replaceChildren();
+  // Elapsed time can still increase across a bridge restart while a tab sleeps.
+  if (previous && (session !== previous.session || mode !== previous.mode ||
+      topic !== previous.topic || sample[0] < previous.sample[0])) {
+    resetHistory();
   }
-  if (!historyRows.length || sample[1] !== previous[1]) {
+  if (!previous || sample[1] !== previous.sample[1]) {
     log.prepend(logEntry(sample[0], label(sample[1])));
     if (log.children.length > 50) log.lastChild.remove();
   }
+  previous = snapshot;
   historyRows.push(sample);
   historyRows = historyRows.filter(row => row[0] >= sample[0] - 20000);
   byId("cursor").setAttribute("transform", "translate(800)");
   byId("source").textContent = sample[1] === "NO_SIGNAL" ? "No state signal" : "ROS · " + label(mode);
   byId("source").classList.toggle("warn", sample[1] === "NO_SIGNAL");
   byId("topic").textContent = topic + " · Last 20 s";
-  draw(historyRows);
+  draw(historyRows, maxGap);
   display(mode, sample);
 }
 
@@ -169,7 +180,9 @@ async function poll() {
     for (const key of ["state", "linear", "angular", "value3", "value4", "time"]) {
       byId(key).textContent = "—";
     }
-    historyRows = [];
+    resetHistory();
+    byId("topic").textContent = "";
+    byId("cursor").setAttribute("visibility", "hidden");
     for (const key of ["forward", "turn"]) byId(key).setAttribute("d", "");
   } finally {
     clearTimeout(deadline);
