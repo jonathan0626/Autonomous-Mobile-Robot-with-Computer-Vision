@@ -33,17 +33,27 @@ const RoverModel = (() => {
     s.lostAt=s.seconds;
   }
   function advance(s,dt) {
-    s.seconds+=dt;
-    if(s.lostAt!==null && s.seconds-s.lostAt>=0.30-1e-9) s.fault=true;
+    if(s.fault) return;
     const {speed,turn}=read(s);
-    s.angle+=turn*dt*1.75;
-    const step=speed*dt*88;
-    if(step) {
+    // A frame crossing the timeout still moves on the last command up to the deadline.
+    const deadline=s.lostAt===null ? Infinity : s.lostAt+0.30;
+    if(s.seconds+dt>=deadline-1e-9) {
+      dt=deadline-s.seconds;
+      s.seconds=deadline;
+      s.fault=true;
+    } else s.seconds+=dt;
+
+    // Integrate the constant command along its arc, independent of frame size.
+    const halfTurn=turn*dt*1.75/2;
+    const heading=s.angle+halfTurn;
+    const chord=speed*dt*88*(halfTurn ? Math.sin(halfTurn)/halfTurn : 1);
+    s.angle+=2*halfTurn;
+    if(chord) {
       const prev=s.trail.at(-1);
       if(!prev||Math.hypot(s.x-prev.x,s.y-prev.y)>4) s.trail.push({x:s.x,y:s.y});
       if(s.trail.length>500) s.trail.shift();
-      s.x=clamp(s.x+step*Math.cos(s.angle),70,710);
-      s.y=clamp(s.y+step*Math.sin(s.angle),90,406);
+      s.x=clamp(s.x+chord*Math.cos(heading),70,710);
+      s.y=clamp(s.y+chord*Math.sin(heading),90,406);
     }
   }
   function sample(rows,ms) {

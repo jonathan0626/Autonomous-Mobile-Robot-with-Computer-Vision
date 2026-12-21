@@ -49,6 +49,35 @@ test("loss freezes the last command and stops motion at 300 ms", () => {
   assert.deepEqual([s.x, s.y, s.angle], pose);
 });
 
+test("the forecast and animation travel the full 300 ms before a sensor fault", () => {
+  for (const frames of [[0.3], [0.1, 0.1, 0.1], Array(18).fill(1/60), Array(4).fill(0.08)]) {
+    const s = initial();
+    s.angle = 0;
+    aim(s, 650, s.y);
+    advance(s, 0.04);
+    const start = s.x;
+    interrupt(s);
+    for (const dt of frames) advance(s, dt);
+    assert.equal(read(s).state, "Sensor fault");
+    assert.ok(Math.abs(s.x - start - 0.3 * 88) < 1e-9, "travel after loss: " + (s.x - start));
+    assert.ok(Math.abs(s.seconds - 0.34) < 1e-9, "stop time: " + s.seconds);
+    assert.equal(read(s).speed, 0);
+    assert.equal(read(s).turn, 0);
+  }
+});
+
+test("held steering follows the same arc across different frame rates", () => {
+  const s = initial();
+  aim(s, 585, 230);
+  interrupt(s);
+  assert.ok(s.last.speed > 0 && s.last.turn > 0);
+  const forecast = structuredClone(s);
+  for (let i = 0; i < 3; ++i) advance(forecast, 0.1);
+  for (let i = 0; i < 18; ++i) advance(s, 1/60);
+  assert.ok(Math.abs(s.angle - (initial().angle + s.last.turn * 1.75 * 0.3)) < 1e-9);
+  for (const key of ["x", "y", "angle"]) assert.ok(Math.abs(s[key] - forecast[key]) < 1e-9, key);
+});
+
 test("C++ replay never shows a fault or capture before its sample", () => {
   assert.equal(sample(navigation, 19199)[1], "BEACON_APPROACH");
   assert.deepEqual([...sample(navigation, 19200)].slice(1, 4), ["SENSOR_FAULT", 0, 0]);
