@@ -17,7 +17,9 @@
 
 Select **Run rover** in the [playground](https://jonathan0626.github.io/Autonomous-Mobile-Robot-with-Computer-Vision/). Tap the map to move the beacon behind the rover. Watch the steering command change as the rover searches. Select **Cut sensor feed** to see how it stops.
 
-The playground uses a simplified motion model. **Navigation** and **Photography** replay the C++ controllers’ responses to synthetic inputs. Neither mode sends commands to hardware.
+The playground uses a simplified motion model. **Navigation** and **Photography** replay the C++ controllers’ responses to synthetic inputs. Positive steering turns left. The wheel targets follow the [Arduino mixer](sketchbook/libraries/RobotDrive/RobotDrive.cpp) and range from −1 to +1.
+
+The scene illustrates commands between recorded timestamps, with small framing movements enlarged for clarity. It does not measure wheel travel or send commands to hardware.
 
 <a href="https://jonathan0626.github.io/Autonomous-Mobile-Robot-with-Computer-Vision/">
   <picture>

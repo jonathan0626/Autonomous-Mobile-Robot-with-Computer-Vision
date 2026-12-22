@@ -1,9 +1,9 @@
 "use strict";
 
 const $=id=>document.getElementById(id);
-const {initial,aim,read,interrupt,advance,sample,clamp}=RoverModel;
+const {initial,aim,read,interrupt,advance,replay,wheelTargets,clamp}=RoverModel;
 const map=$("map"), seek=$("seek"), modes=document.querySelectorAll("[data-mode]");
-let mode="lab", sim, rows, cursor, running=false, lastFrame, frame;
+let mode="lab", sim, rows, cursor, playback, running=false, lastFrame, frame;
 const pct=n=>(n*100).toFixed(1)+"%";
 const signed=n=>(n>0?"+":"")+n.toFixed(2);
 const label=s=>s.toLowerCase().replaceAll("_"," ").replace(/^./,a=>a.toUpperCase());
@@ -35,22 +35,6 @@ function tick(now) {
   if(running)frame=requestAnimationFrame(tick);
 }
 
-function replayPose(row) {
-  // Illustrate the direction of the recorded velocity commands. The traces
-  // have no odometry, so this view does not claim measured position.
-  const p=initial();
-  p.x=140;p.y=270;p.angle=-.1;p.bx=580;p.by=225;
-  for(let i=0; i<rows.length && rows[i][0]<row[0]; i++) {
-    const [, , speed,turn]=rows[i];
-    p.angle+=turn*.048;
-    p.x+=Math.cos(p.angle)*speed*2.2;
-    p.y+=Math.sin(p.angle)*speed*2.2;
-  }
-  if(mode==="photo") {p.x=220;p.y=245;p.by=243;}
-  p.fault=row[1]==="SENSOR_FAULT";
-  return p;
-}
-
 function render() {
   const lab=mode==="lab", photo=mode==="photo";
   let row, pose, max, state, tip;
@@ -73,13 +57,17 @@ function render() {
     $("signal").disabled=sim.lostAt!==null&&!sim.fault;
   } else {
     max=rows.at(-1)[0];
-    row=sample(rows,cursor);
-    pose=replayPose(row);
+    const current=playback(cursor);
+    row=current.row;
+    pose=current.pose;
     state=label(row[1]);
-    const event=rows.filter(r=>r[0]<=cursor && r[6]).at(-1);
+    const event=current.event;
     tip=event[6]+".";
-    if(row[1]==="SENSOR_FAULT")tip="The last reading arrived at 18.9 s. After 300 ms both commands drop to zero.";
-    if(row[1]==="COOLDOWN")tip="Eight smiling frames triggered one photo at 6.2 s. The controller waits two seconds.";
+    if(pose.fault && pose.lastSignal!==undefined) {
+      tip="The last reading arrived at "+(pose.lastSignal/1000).toFixed(1)+" s. After "+
+        (event[0]-pose.lastSignal)+" ms both commands drop to zero.";
+    }
+    if(row[1]==="COOLDOWN")tip=pose.smiles+" smiling frames triggered one photo at "+(event[0]/1000).toFixed(1)+" s. Cooling down.";
     $("time").textContent=(row[0]/1000).toFixed(1)+" / "+(max/1000).toFixed(1)+" s";
     seek.value=row[0];
     seek.setAttribute("aria-valuetext",$("time").textContent);
@@ -88,12 +76,14 @@ function render() {
   $("why").textContent=tip;
   $("linear").textContent=signed(row[2]);
   $("angular").textContent=signed(row[3]);
-  const frames=clamp(Math.floor((row[0]-5500)/100)+1,0,8);
+  const wheels=wheelTargets(row[2],row[3]);
+  $("left").textContent=signed(wheels.left);
+  $("right").textContent=signed(wheels.right);
   $("field").textContent=photo?"Smiling frames":"IR ratio";
-  $("reading").textContent=photo?(row[0]>=8200?"0":frames)+" / 8":row[5]===null?"No data":pct(row[5]);
+  $("reading").textContent=photo?pose.smiles+" / 8":row[5]===null?"No data":pct(row[5]);
   $("band").hidden=photo;
   $("marker").hidden=!photo&&row[5]===null;
-  $("marker").style.left=(photo?(row[0]>=8200?0:frames/8):clamp(row[5]*2,0,1))*100+"%";
+  $("marker").style.left=(photo?pose.smiles/8:clamp(row[5]*2,0,1))*100+"%";
   $("detail").textContent=photo?"Synthetic input · 10 frames / s":"Lock band 27–32%  ·  scale 0–50%";
   Scene.paint(map,pose,mode,row);
   Scene.graph($("graph"),rows,max,lab?0:cursor);
@@ -107,14 +97,16 @@ function select(next) {
   mode=next;cursor=0;sim=initial();
   const lab=mode==="lab",photo=mode==="photo";
   rows=lab?[]:window.roverTraces[mode];
+  playback=lab?null:replay(rows,mode);
   modes.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
   $("title").textContent=lab?"Beacon tracking":photo?"Smile capture":"Navigation replay";
   $("hint").textContent=lab?"Drag the beacon or tap the map to change the target.":
     "Play the C++ trace or scrub the timeline to inspect each decision.";
   $("source").textContent=lab?"Interactive model":"C++ replay";
   $("bottom-title").textContent=lab?"Next 5 seconds":"Drive commands";
-  $("note").textContent=lab?"Simplified model · IR strength follows alignment. Switch to Navigation or Photography for recorded C++ output.":
-    "Synthetic inputs · Recorded C++ commands, normalized from −1 to +1. The scene is an illustration.";
+  $("note").textContent="Positive steering turns left. Wheel targets range from −1 to +1. "+
+    (lab?"This model simulates IR strength from alignment.":
+    "C++ commands from synthetic inputs. "+(photo?"Camera movements are enlarged for clarity.":"Motion is illustrative."));
   $("signal").hidden=!lab;
   $("timeline").hidden=$("events").hidden=lab;
   map.classList.toggle("recorded",!lab);
@@ -123,11 +115,13 @@ function select(next) {
   $("events").replaceChildren();
   if(!lab){
     seek.max=rows.at(-1)[0];seek.step=100;
-    const markers=photo?[2300,4000,5500,6200]:[9500,11200,15600,19200];
-    for(const ms of markers){
+    const markers=photo?["Hand confirmed","Framing adjustment","Smile detected","Capture triggered"]:
+      ["Light threshold confirmed","Bumper pressed","Beacon locked","Sensor timeout"];
+    for(const [ms,,,,,,description] of rows){
+      if(!markers.includes(description))continue;
       const b=document.createElement("button"), t=document.createElement("span");
       t.textContent=(ms/1000).toFixed(1)+" s";
-      b.append(t,sample(rows,ms)[6]);
+      b.append(t,description);
       b.dataset.time=ms;b.onclick=()=>jump(ms);
       $("events").append(b);
     }
