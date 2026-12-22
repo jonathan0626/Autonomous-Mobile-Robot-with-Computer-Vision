@@ -110,7 +110,7 @@ const Scene = (() => {
     }
     c.save();
     c.translate(g.x,g.y); c.scale(g.scale,g.scale);
-    const beacon=mode==="lab" || (mode==="navigation" && row[0]>=13700);
+    const beacon=mode==="lab" || s.beacon;
     const fault=s.fault || s.lostAt!==null;
     const ray=fault ? "#778797" : blue;
     const theta=s.angle;
@@ -143,16 +143,24 @@ const Scene = (() => {
     c.font="600 "+font+"px Geist, sans-serif";
     c.textAlign="center"; c.textBaseline="middle";
     if(mode==="photo") {
-      const capture=row[0]>=6200 && row[0]<8200;
-      const smiled=row[0]>=5500;
+      const capture=row[1]==="COOLDOWN", smiled=s.smiles>0;
       const ink=capture?yellow:blue;
       box(c,x-94,y-102,188,204,18,"#122838",ink);
-      ring(c,x,y,63,"#254258");
-      ring(c,x-21,y-13,6,ink); ring(c,x+21,y-13,6,ink);
-      if(smiled) {
-        c.beginPath();c.arc(x,y,34,.32,Math.PI-.32);c.lineWidth=5;c.strokeStyle=ink;c.stroke();
-      } else line(c,x-22,y+21,x+22,y+21,ink,4);
-      c.fillStyle=ink;c.fillText(capture?"Captured":smiled?"Smile":"Framing",x,y+135);
+      let caption;
+      if(s.face) {
+        ring(c,x,y,63,"#254258");
+        ring(c,x-21,y-13,6,ink); ring(c,x+21,y-13,6,ink);
+        if(smiled) {
+          c.beginPath();c.arc(x,y,34,.32,Math.PI-.32);c.lineWidth=5;c.strokeStyle=ink;c.stroke();
+        } else line(c,x-22,y+21,x+22,y+21,ink,4);
+        caption=capture?"Captured":smiled?"Smile":"Framing";
+      } else {
+        ring(c,x,y,54,s.hand?"#254258":null,ink,3);
+        line(c,x-18,y,x+18,y,ink,3);
+        line(c,x,y-18,x,y+18,ink,3);
+        caption=s.hand?"Hand detected":row[1]==="WAIT_HAND"?"Waiting": "Scanning";
+      }
+      c.fillStyle=ink;c.fillText(caption,x,y+135);
     } else if(beacon) {
       const b=fault ? "#9daeba" : yellow;
       glow(c,x,y,112,b+"42");

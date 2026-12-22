@@ -47,9 +47,10 @@ aside p{min-height:68px;line-height:1.55}
 .rail i{position:absolute;inset:0 36% 0 54%;background:#339ea4}
 .rail b{position:absolute;width:4px;height:17px;top:-5px;background:#fff;border-radius:2px}
 small,footer{font-size:13px;color:var(--dim)}
-.motors{display:grid;grid-template-columns:1fr 1fr}
-.motors div:last-child{border-left:1px solid var(--line);padding-left:24px}
+.motors{display:grid;grid-template-columns:1fr 1fr;row-gap:12px}
+.motors div:nth-child(even){border-left:1px solid var(--line);padding-left:24px}
 .motors strong{display:block;font-size:25px;font-weight:600;color:var(--ink)}
+.motors div:nth-child(n+3) strong{font-size:20px;color:var(--cyan)}
 #signal{margin-top:auto;border-color:#466073}
 .bottom{margin-top:20px;padding:18px 24px;display:grid;grid-template-columns:1fr auto;gap:12px}
 .key{color:var(--dim);gap:18px;font-size:13px}.key span:before{margin:0 7px 1px 0}
