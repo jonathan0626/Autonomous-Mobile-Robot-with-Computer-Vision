@@ -56,7 +56,7 @@ nodes.log.children[0].children[0].onclick();
 assert.equal(nodes.state.textContent, "Wait Hand");
 
 async function checkLive() {
-  const feed = {mode: "navigation", topic: "/cmd_vel", session: "A", command_ttl_ms: 500};
+  const feed = {mode: "navigation", topic: "/cmd_vel", session: "A", command_ttl_ms: 500, command_segment: 7};
   let retry, snapshot = {...feed, sample: [0, "NO_SIGNAL", null, null, null, null]};
   const {nodes, initial} = load("http:", {
     AbortController,
@@ -87,6 +87,15 @@ async function checkLive() {
   await send(1400, null, null);
   await send(1500);
   assert.equal(segments("forward"), 3);
+  // A stop and recovery may happen between snapshots while polling is healthy.
+  await send(1650);
+  await send(1800);
+  feed.command_segment = 8;
+  await send(1950);
+  assert.equal(segments("forward"), 4);
+  assert.equal(segments("turn"), 4);
+  assert.equal(nodes.log.children.length, 2);
+  assert.equal(nodes.linear.textContent, "+0.90");
   await send(22000);
   assert.equal(segments("forward"), 1);
   feed.command_ttl_ms = 75;

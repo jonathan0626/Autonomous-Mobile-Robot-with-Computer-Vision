@@ -10,6 +10,7 @@ import time
 import uuid
 
 COMMAND_TTL_MS = 500
+COMMAND_TTL = COMMAND_TTL_MS / 1000
 
 ASSETS = {
     "/": ("index.html", "text/html"),
@@ -31,11 +32,22 @@ class Telemetry:
         self.clock = clock
         self.start = clock()
         self.values = {}
+        self.command_segment = 0
         self.lock = threading.Lock()
 
     def update(self, channel, value):
         with self.lock:
-            self.values[channel] = (self.clock(), value)
+            now = self.clock()
+            if channel == "command":
+                # A command can expire and be replaced between two HTTP polls.
+                # Track continuity at receipt, even if no client saw the gap.
+                if not all(v is not None and math.isfinite(v) for v in value):
+                    self.values.pop(channel, None)
+                    return
+                previous = self.values.get(channel)
+                if previous is None or now >= previous[0] + COMMAND_TTL:
+                    self.command_segment += 1
+            self.values[channel] = (now, value)
 
     def snapshot(self):
         with self.lock:
@@ -43,11 +55,9 @@ class Telemetry:
 
             def read(key, ttl, default=None):
                 stamp, value = self.values.get(key, (0, default))
-                return value if now - stamp < ttl else default
+                return value if now < stamp + ttl else default
 
-            linear, angular = read("command", COMMAND_TTL_MS / 1000, (None, None))
-            if not all(v is not None and math.isfinite(v) for v in (linear, angular)):
-                linear = angular = None
+            linear, angular = read("command", COMMAND_TTL, (None, None))
             light = read("light", 0.30)
             ir = read("ir", 0.30)
             sample = [
@@ -59,6 +69,7 @@ class Telemetry:
             return {
                 "mode": self.mode, "topic": self.topic, "sample": sample,
                 "session": self.session, "command_ttl_ms": COMMAND_TTL_MS,
+                "command_segment": self.command_segment,
             }
 
     def subscribe(self):
