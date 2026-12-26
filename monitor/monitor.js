@@ -154,6 +154,11 @@ function live(snapshot) {
     log.prepend(logEntry(sample[0], label(sample[1])));
     if (log.children.length > 50) log.lastChild.remove();
   }
+  // An expired or invalid command may already have been replaced at this poll.
+  // Break both traces without resetting the controller's event history.
+  if (previous && previous.command_segment !== snapshot.command_segment) {
+    historyRows.push([sample[0], null, null, null]);
+  }
   previous = snapshot;
   historyRows.push(sample);
   historyRows = historyRows.filter(row => row[0] >= sample[0] - 20000);

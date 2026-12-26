@@ -8,6 +8,28 @@ from monitor.server import Handler, Telemetry
 
 
 class TelemetryTest(unittest.TestCase):
+    def test_command_gaps_between_polls(self):
+        now = 0.0
+        feed = Telemetry("navigation", clock=lambda: now)
+        feed.update("command", (0.1, 0.2))
+        now = 0.45
+        first = feed.snapshot()
+        # The bridge sees a replacement at the 500 ms deadline. Both polls
+        # have valid commands only 100 ms apart, but they cannot be joined.
+        now = 0.50
+        feed.update("command", (0.1, 0.2))
+        now = 0.55
+        second = feed.snapshot()
+        self.assertEqual(first["sample"][2:4], second["sample"][2:4])
+        self.assertNotEqual(first["command_segment"], second["command_segment"])
+        now = 0.999
+        feed.update("command", (0, 0))
+        self.assertEqual(feed.snapshot()["command_segment"], second["command_segment"])
+        feed.update("command", (0, float("nan")))
+        feed.update("command", (0, 0))
+        self.assertNotEqual(feed.snapshot()["command_segment"], second["command_segment"])
+        self.assertEqual(feed.snapshot()["sample"][2:4], [0, 0])
+
     def test_session_and_expiry(self):
         now = 0
         feed = Telemetry("photo", clock=lambda: now)
